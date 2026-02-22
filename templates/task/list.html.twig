@@ -1,0 +1,129 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Zadania - TodoApp{% endblock %}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Zadania</h2>
+        <p class="text-secondary mb-0">{{ tasks|length }} zadań</p>
+    </div>
+    <a href="{{ path('app_task_new') }}" class="btn btn-primary d-none d-lg-inline-flex align-items-center gap-2">
+        <i class="bi bi-plus-lg"></i> Nowe zadanie
+    </a>
+</div>
+
+{# Filters #}
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <input type="text" name="search" class="form-control form-control-sm" 
+                       placeholder="Szukaj..." value="{{ search }}">
+            </div>
+            <div class="col-auto filter-pills">
+                <a href="{{ path('app_task_list') }}" 
+                   class="btn btn-sm btn-outline-light {{ not currentStatus ? 'active-filter' }}">Wszystkie</a>
+                <a href="{{ path('app_task_list', {status: 'todo'}) }}" 
+                   class="btn btn-sm btn-outline-light {{ currentStatus == 'todo' ? 'active-filter' }}">Do zrobienia</a>
+                <a href="{{ path('app_task_list', {status: 'in_progress'}) }}" 
+                   class="btn btn-sm btn-outline-light {{ currentStatus == 'in_progress' ? 'active-filter' }}">W trakcie</a>
+                <a href="{{ path('app_task_list', {status: 'done'}) }}" 
+                   class="btn btn-sm btn-outline-light {{ currentStatus == 'done' ? 'active-filter' }}">Zrobione</a>
+            </div>
+            <div class="col-auto filter-pills">
+                <a href="{{ path('app_task_list', {priority: 'high'}) }}" 
+                   class="btn btn-sm btn-outline-light {{ currentPriority == 'high' ? 'active-filter' }}">
+                   <span class="priority-dot" style="background:#ef4444"></span> Wysoki
+                </a>
+                <a href="{{ path('app_task_list', {priority: 'medium'}) }}" 
+                   class="btn btn-sm btn-outline-light {{ currentPriority == 'medium' ? 'active-filter' }}">
+                   <span class="priority-dot" style="background:#f59e0b"></span> Średni
+                </a>
+                <a href="{{ path('app_task_list', {priority: 'low'}) }}" 
+                   class="btn btn-sm btn-outline-light {{ currentPriority == 'low' ? 'active-filter' }}">
+                   <span class="priority-dot" style="background:#22c55e"></span> Niski
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{# Task list #}
+{% if tasks|length > 0 %}
+    {% for task in tasks %}
+    <div class="task-item {{ task.done ? 'done' }}">
+        <div class="task-checkbox {{ task.done ? 'checked' }}" data-task-id="{{ task.id }}">
+            {% if task.done %}<i class="bi bi-check text-white" style="font-size:14px"></i>{% endif %}
+        </div>
+        <span class="priority-dot" style="background: {{ task.priorityColor }}"></span>
+        <div class="flex-grow-1">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="task-title fw-semibold">{{ task.title }}</span>
+                {% if task.category %}
+                    <span class="badge bg-dark" style="font-size:0.65rem">{{ task.category }}</span>
+                {% endif %}
+                {% if task.overdue %}
+                    <span class="overdue-tag"><i class="bi bi-exclamation-circle"></i> Zaległe!</span>
+                {% endif %}
+            </div>
+            {% if task.description %}
+                <small class="text-secondary d-block">{{ task.description|slice(0, 100) }}{{ task.description|length > 100 ? '...' }}</small>
+            {% endif %}
+            <div class="mt-1">
+                {% if task.dueDate %}
+                    <small class="text-secondary me-2">
+                        <i class="bi bi-calendar"></i> {{ task.dueDate|date('d.m.Y') }}
+                    </small>
+                {% endif %}
+                <span class="badge-status 
+                    {% if task.status == 'todo' %}bg-info bg-opacity-25 text-info
+                    {% elseif task.status == 'in_progress' %}bg-warning bg-opacity-25 text-warning
+                    {% else %}bg-success bg-opacity-25 text-success{% endif %}">
+                    {% if task.status == 'todo' %}Do zrobienia
+                    {% elseif task.status == 'in_progress' %}W trakcie
+                    {% else %}Zrobione{% endif %}
+                </span>
+            </div>
+        </div>
+        <div class="d-flex gap-1">
+            <a href="{{ path('app_task_edit', {id: task.id}) }}" class="btn btn-sm btn-outline-light" title="Edytuj">
+                <i class="bi bi-pencil"></i>
+            </a>
+            <form method="post" action="{{ path('app_task_delete', {id: task.id}) }}" 
+                  onsubmit="return confirm('Na pewno usunąć?')">
+                <input type="hidden" name="_token" value="{{ csrf_token('delete-' ~ task.id) }}">
+                <button class="btn btn-sm btn-outline-light text-danger" title="Usuń">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="text-center py-5">
+        <i class="bi bi-inbox" style="font-size: 3rem; color: var(--text-secondary)"></i>
+        <p class="text-secondary mt-2">Brak zadań. Dodaj pierwsze zadanie!</p>
+        <a href="{{ path('app_task_new') }}" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Nowe zadanie
+        </a>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block javascripts %}
+<script>
+document.querySelectorAll('.task-checkbox').forEach(el => {
+    el.addEventListener('click', async function() {
+        const id = this.dataset.taskId;
+        const res = await fetch(`/tasks/${id}/toggle`, { method: 'POST' });
+        if (res.ok) location.reload();
+    });
+});
+
+// Submit search on Enter
+document.querySelector('input[name="search"]')?.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') this.closest('form').submit();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Dashboard - TodoApp{% endblock %}
+
+{% block body %}
+<div class="mb-4">
+    <h2 class="fw-bold">Dashboard</h2>
+    <p class="text-secondary">Przegląd Twoich zadań</p>
+</div>
+
+{# Stats #}
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+        <div class="stat-card">
+            <div class="text-secondary mb-1"><i class="bi bi-inbox"></i> Do zrobienia</div>
+            <div class="stat-number text-info">{{ counts.todo }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="stat-card">
+            <div class="text-secondary mb-1"><i class="bi bi-arrow-repeat"></i> W trakcie</div>
+            <div class="stat-number" style="color: var(--warning)">{{ counts.in_progress }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="stat-card">
+            <div class="text-secondary mb-1"><i class="bi bi-check-circle"></i> Zrobione</div>
+            <div class="stat-number" style="color: var(--success)">{{ counts.done }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="stat-card">
+            <div class="text-secondary mb-1"><i class="bi bi-exclamation-triangle"></i> Zaległe</div>
+            <div class="stat-number" style="color: var(--danger)">{{ overdue|length }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    {# Overdue tasks #}
+    {% if overdue|length > 0 %}
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-exclamation-triangle text-danger"></i> Zaległe zadania</h5>
+                <span class="badge bg-danger">{{ overdue|length }}</span>
+            </div>
+            <div class="card-body">
+                {% for task in overdue %}
+                <div class="task-item">
+                    <span class="priority-dot" style="background: {{ task.priorityColor }}"></span>
+                    <div class="flex-grow-1">
+                        <div class="task-title fw-semibold">{{ task.title }}</div>
+                        <small class="overdue-tag">
+                            <i class="bi bi-clock"></i> {{ task.dueDate|date('d.m.Y') }}
+                        </small>
+                    </div>
+                    <a href="{{ path('app_task_edit', {id: task.id}) }}" class="btn btn-sm btn-outline-light">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {# Upcoming tasks #}
+    <div class="{{ overdue|length > 0 ? 'col-lg-6' : 'col-lg-12' }}">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-calendar-event"></i> Nadchodzące (7 dni)</h5>
+                <span class="badge bg-primary">{{ upcoming|length }}</span>
+            </div>
+            <div class="card-body">
+                {% if upcoming|length > 0 %}
+                    {% for task in upcoming %}
+                    <div class="task-item {{ task.done ? 'done' }}">
+                        <div class="task-checkbox {{ task.done ? 'checked' }}" data-task-id="{{ task.id }}">
+                            {% if task.done %}<i class="bi bi-check text-white" style="font-size:14px"></i>{% endif %}
+                        </div>
+                        <span class="priority-dot" style="background: {{ task.priorityColor }}"></span>
+                        <div class="flex-grow-1">
+                            <div class="task-title fw-semibold">{{ task.title }}</div>
+                            {% if task.dueDate %}
+                                <small class="text-secondary">
+                                    <i class="bi bi-calendar"></i> {{ task.dueDate|date('d.m.Y') }}
+                                </small>
+                            {% endif %}
+                            {% if task.category %}
+                                <span class="badge bg-dark ms-1" style="font-size:0.65rem">{{ task.category }}</span>
+                            {% endif %}
+                        </div>
+                        <a href="{{ path('app_task_edit', {id: task.id}) }}" class="btn btn-sm btn-outline-light">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-secondary text-center py-3 mb-0">
+                        <i class="bi bi-emoji-smile"></i> Brak zadań na najbliższe 7 dni
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+document.querySelectorAll('.task-checkbox').forEach(el => {
+    el.addEventListener('click', async function() {
+        const id = this.dataset.taskId;
+        const res = await fetch(`/tasks/${id}/toggle`, { method: 'POST' });
+        if (res.ok) location.reload();
+    });
+});
+</script>
+{% endblock %}
